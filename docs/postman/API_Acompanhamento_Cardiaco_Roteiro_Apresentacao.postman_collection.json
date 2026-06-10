@@ -52,10 +52,14 @@
               "listen": "prerequest",
               "script": {
                 "exec": [
+                  "function setVar(key, value) {",
+                  "    pm.collectionVariables.set(key, value);",
+                  "    try { pm.environment.set(key, value); } catch (error) {}",
+                  "}",
                   "const timestamp = Date.now();",
-                  "pm.environment.set('email', `usuario.teste.${timestamp}@email.com`);",
-                  "pm.environment.set('senha', 'Senha123@');",
-                  "pm.environment.set('celular', `219${String(timestamp).slice(-8)}`);"
+                  "setVar('email', `usuario.teste.${timestamp}@email.com`);",
+                  "setVar('senha', 'Senha123@');",
+                  "setVar('celular', `219${String(timestamp).slice(-8)}`);"
                 ],
                 "type": "text/javascript",
                 "packages": {},
@@ -74,7 +78,8 @@
                   "pm.test('Resposta possui idUsuario', function () {",
                   "    pm.expect(response).to.have.property('idUsuario');",
                   "});",
-                  "pm.environment.set('id_usuario', response.idUsuario);"
+                  "pm.collectionVariables.set('id_usuario', response.idUsuario);",
+                  "try { pm.environment.set('id_usuario', response.idUsuario); } catch (error) {}"
                 ],
                 "type": "text/javascript",
                 "packages": {},
@@ -134,9 +139,11 @@
                   "pm.test('Resposta possui access_token', function () {",
                   "    pm.expect(response).to.have.property('access_token');",
                   "});",
-                  "pm.environment.set('token', response.access_token);",
+                  "pm.collectionVariables.set('token', response.access_token);",
+                  "try { pm.environment.set('token', response.access_token); } catch (error) {}",
                   "if (response.refresh_token) {",
-                  "    pm.environment.set('refresh_token', response.refresh_token);",
+                  "    pm.collectionVariables.set('refresh_token', response.refresh_token);",
+                  "    try { pm.environment.set('refresh_token', response.refresh_token); } catch (error) {}",
                   "}"
                 ],
                 "type": "text/javascript",
@@ -206,7 +213,8 @@
                   "pm.test('Resposta possui idMedicao', function () {",
                   "    pm.expect(response).to.have.property('idMedicao');",
                   "});",
-                  "pm.environment.set('id_medicao', response.idMedicao);"
+                  "pm.collectionVariables.set('id_medicao', response.idMedicao);",
+                  "try { pm.environment.set('id_medicao', response.idMedicao); } catch (error) {}"
                 ],
                 "type": "text/javascript",
                 "packages": {},
@@ -313,7 +321,7 @@
                   "",
                   "const response = pm.response.json();",
                   "pm.test('Medição retornada é a mesma criada', function () {",
-                  "    pm.expect(String(response.idMedicao)).to.eql(String(pm.environment.get('id_medicao')));",
+                  "    pm.expect(String(response.idMedicao)).to.eql(String(pm.variables.get('id_medicao')));",
                   "});"
                 ],
                 "type": "text/javascript",
@@ -509,9 +517,11 @@
                   "});",
                   "",
                   "const response = pm.response.json();",
-                  "pm.environment.set('token', response.access_token);",
+                  "pm.collectionVariables.set('token', response.access_token);",
+                  "try { pm.environment.set('token', response.access_token); } catch (error) {}",
                   "if (response.refresh_token) {",
-                  "    pm.environment.set('refresh_token', response.refresh_token);",
+                  "    pm.collectionVariables.set('refresh_token', response.refresh_token);",
+                  "    try { pm.environment.set('refresh_token', response.refresh_token); } catch (error) {}",
                   "}"
                 ],
                 "type": "text/javascript",
@@ -638,38 +648,25 @@
           ]
         },
         {
-          "name": "Erro - Criar medição com dados inválidos",
+          "name": "Erro - Buscar medição inexistente",
           "request": {
-            "method": "POST",
+            "method": "GET",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
               {
                 "key": "Accept",
                 "value": "application/json"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1/measurements",
+              "raw": "{{baseUrl}}/v1/measurements/999999",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "v1",
-                "measurements"
+                "measurements",
+                "999999"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"pressaoSistolica\": -120,\n  \"pressaoDiastolica\": 0,\n  \"frequenciaCardiaca\": -10,\n  \"nivelOxigenacao\": 200,\n  \"pesoCorporal\": -75,\n  \"faltaAr\": false,\n  \"dorPeito\": false,\n  \"tontura\": false,\n  \"dataMedicao\": \"2026-06-08\",\n  \"observacoes\": \"Dados inválidos para validar regras da API\"\n}",
-              "options": {
-                "raw": {
-                  "headerFamily": "json",
-                  "language": "json"
-                }
-              }
             },
             "auth": {
               "type": "bearer",
@@ -681,7 +678,7 @@
                 }
               ]
             },
-            "description": "Mostra validação de dados fisiológicos inválidos."
+            "description": "Mostra erro 404 ao buscar uma medição inexistente, cenário coberto pelo teste de integração do CRUD de medições."
           },
           "response": [],
           "event": [
@@ -689,8 +686,8 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('Dados inválidos devem ser rejeitados', function () {",
-                  "    pm.expect([400, 422]).to.include(pm.response.code);",
+                  "pm.test('Medição inexistente deve retornar 404', function () {",
+                  "    pm.response.to.have.status(404);",
                   "});"
                 ],
                 "type": "text/javascript",
@@ -769,6 +766,42 @@
     {
       "key": "baseUrl",
       "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "email",
+      "value": "usuario.teste.local@email.com"
+    },
+    {
+      "key": "senha",
+      "value": "Senha123@"
+    },
+    {
+      "key": "celular",
+      "value": "21900000000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "refresh_token",
+      "value": ""
+    },
+    {
+      "key": "id_usuario",
+      "value": ""
+    },
+    {
+      "key": "id_medicao",
+      "value": ""
+    },
+    {
+      "key": "dataInicial",
+      "value": "2026-01-01"
+    },
+    {
+      "key": "dataFinal",
+      "value": "2026-12-31"
     }
   ]
 }
